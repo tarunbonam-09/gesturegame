@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROJECT AURA | Gesture Combat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;700&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script type="module">
+    import { PoseLandmarker, FilesetResolver, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3";
+    window.PoseLandmarker = PoseLandmarker;
+    window.FilesetResolver = FilesetResolver;
+    window.DrawingUtils = DrawingUtils;
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="screen-intro" class="screen active">
+  <div class="intro-bg">
+    <div class="grid-anim"></div>
+    <div class="vignette"></div>
+    <div id="pfield" class="particle-field"></div>
+  </div>
+
+  <div class="intro-body">
+    <div class="logo-block">
+      <div class="logo-eyebrow">TWO PLAYER · GESTURE COMBAT SYSTEM</div>
+      <h1 class="logo-title">PROJECT <span class="logo-aura">AURA</span></h1>
+      <div class="logo-season">SEASON IV · THE ELEMENTAL WAR</div>
+    </div>
+
+    <!-- Mode selection -->
+    <div class="mode-row">
+      <button class="mode-btn active" id="mode-gesture" onclick="setMode('gesture')">
+        <span class="mode-icon">🖐</span>
+        <span class="mode-name">HAND GESTURES</span>
+        <span class="mode-hint">AI Detection</span>
+      </button>
+      <button class="mode-btn" id="mode-keyboard" onclick="setMode('keyboard')">
+        <span class="mode-icon">⌨</span>
+        <span class="mode-name">KEYBOARD</span>
+        <span class="mode-hint">A/S/D &amp; J/K/L</span>
+      </button>
+      <button class="mode-btn" id="mode-both" onclick="setMode('both')">
+        <span class="mode-icon">🎮</span>
+        <span class="mode-name">BOTH</span>
+        <span class="mode-hint">Gesture + Keys</span>
+      </button>
+    </div>
+
+    <!-- Player config -->
+    <div class="config-row">
+      <div class="pcard" id="card-p1">
+        <div class="pcard-tag">P1</div>
+        <input class="name-inp" id="p1-name" value="SHADOW WOLF" maxlength="12">
+        <div class="elem-label">ELEMENT</div>
+        <div class="elem-row" id="ep1">
+          <button class="eb active" data-e="fire"     data-p="1">🔥</button>
+          <button class="eb"        data-e="water"    data-p="1">🌊</button>
+          <button class="eb"        data-e="electric" data-p="1">⚡</button>
+          <button class="eb"        data-e="earth"    data-p="1">🪨</button>
+          <button class="eb"        data-e="wind"     data-p="1">🌪</button>
+        </div>
+        <div class="gesture-hints" id="ghints-p1">
+          <div class="gh-row">✊ <b>Arm sideways</b> = Punch</div>
+          <div class="gh-row">🤚 <b>Hands on face</b> = Shield</div>
+          <div class="gh-row">🙌 <b>Hands above head</b> = Ultimate</div>
+        </div>
+        <div class="elem-info" id="einfo-p1"></div>
+        <div class="key-hints hidden" id="khints-p1">
+          <span class="kk">A</span>Punch &ensp; <span class="kk">S</span>Shield &ensp; <span class="kk">D</span>Ultimate
+        </div>
+      </div>
+
+      <div class="vs-col">
+        <div class="vs-text">VS</div>
+      </div>
+
+      <div class="pcard" id="card-p2">
+        <div class="pcard-tag">P2</div>
+        <input class="name-inp" id="p2-name" value="IRON HAWK" maxlength="12">
+        <div class="elem-label">ELEMENT</div>
+        <div class="elem-row" id="ep2">
+          <button class="eb"        data-e="fire"     data-p="2">🔥</button>
+          <button class="eb active" data-e="water"    data-p="2">🌊</button>
+          <button class="eb"        data-e="electric" data-p="2">⚡</button>
+          <button class="eb"        data-e="earth"    data-p="2">🪨</button>
+          <button class="eb"        data-e="wind"     data-p="2">🌪</button>
+        </div>
+        <div class="gesture-hints" id="ghints-p2">
+          <div class="gh-row">✊ <b>Arm sideways</b> = Punch</div>
+          <div class="gh-row">🤚 <b>Hands on face</b> = Shield</div>
+          <div class="gh-row">🙌 <b>Hands above head</b> = Ultimate</div>
+        </div>
+        <div class="elem-info" id="einfo-p2"></div>
+        <div class="key-hints hidden" id="khints-p2">
+          <span class="kk">J</span>Punch &ensp; <span class="kk">K</span>Shield &ensp; <span class="kk">L</span>Ultimate
+        </div>
+      </div>
+    </div>
+
+    <div class="start-area">
+      <div class="loading-row" id="loading-row">
+        <div class="spinner"></div>
+        <span id="loading-txt">Loading AI models…</span>
+      </div>
+      <button class="start-btn" id="start-btn" disabled> ⚡ INITIALIZE COMBAT </button>
+      <div class="start-hint">Stand 1.5–2m from camera · Both players visible</div>
+    </div>
+  </div>
+</div>
+
+<!-- Screen 2 CD removed -->
+
+<!-- ══════════ SCREEN 3: GAME ══════════ -->
+<div id="screen-game" class="screen">
+
+  <!-- Layers -->
+  <div class="cam-layer">
+    <video id="webcam" autoplay playsinline muted></video>
+  </div>
+  <!-- Skeleton overlay (always present, shown/hidden by JS) -->
+  <canvas id="skeleton-canvas" class="skel-layer"></canvas>
+  <!-- 3D WebGL FX -->
+  <canvas id="three-canvas" class="webgl-layer"></canvas>
+  <!-- Vignette -->
+  <div class="game-vig"></div>
+  <!-- FX per player -->
+  <div class="fx-layer" id="fx-p1"></div>
+  <div class="fx-layer" id="fx-p2"></div>
+  <!-- Flash on special -->
+  <div class="slowmo-ov" id="slowmo-ov"></div>
+
+  <!-- Divider -->
+  <div class="divider"><div class="div-gem">◆</div></div>
+
+  <!-- P1 HUD -->
+  <div class="hud hud-l" id="hud1">
+    <div class="hud-top">
+      <div class="hud-dot" id="dot-p1"></div>
+      <div class="hud-name" id="hname-p1">SHADOW WOLF</div>
+      <div class="hud-etag" id="etag-p1">🔥</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-lbl hp-lbl">HP</div>
+      <div class="bar-track"><div class="hp-fill" id="hpbar-p1"></div><div class="bar-shine"></div></div>
+      <div class="bar-val" id="hpval-p1">100</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-lbl pw-lbl">PWR</div>
+      <div class="bar-track"><div class="pw-fill" id="pwbar-p1"></div></div>
+      <div class="bar-val pw-val" id="pwval-p1">0%</div>
+    </div>
+    <div class="hud-status" id="stat-p1">READY</div>
+    <div class="sh-dots" id="sh-p1">
+      <span class="sh-d" id="shd-p1-0"></span><span class="sh-d" id="shd-p1-1"></span><span class="sh-d" id="shd-p1-2"></span>
+      <span class="sh-lbl">SHIELD</span>
+    </div>
+    <div class="charge-wrap hidden" id="cw-p1">
+      <div class="charge-lbl">⚡ CHARGING ULTIMATE</div>
+      <div class="charge-track"><div class="charge-fill" id="cf-p1"></div></div>
+    </div>
+  </div>
+
+  <!-- P2 HUD -->
+  <div class="hud hud-r" id="hud2">
+    <div class="hud-top rev">
+      <div class="hud-dot" id="dot-p2"></div>
+      <div class="hud-name" id="hname-p2">IRON HAWK</div>
+      <div class="hud-etag" id="etag-p2">🌊</div>
+    </div>
+    <div class="bar-row rev">
+      <div class="bar-lbl hp-lbl">HP</div>
+      <div class="bar-track"><div class="hp-fill" id="hpbar-p2"></div><div class="bar-shine"></div></div>
+      <div class="bar-val" id="hpval-p2">100</div>
+    </div>
+    <div class="bar-row rev">
+      <div class="bar-lbl pw-lbl">PWR</div>
+      <div class="bar-track"><div class="pw-fill" id="pwbar-p2"></div></div>
+      <div class="bar-val pw-val" id="pwval-p2">0%</div>
+    </div>
+    <div class="hud-status text-r" id="stat-p2">READY</div>
+    <div class="sh-dots rev" id="sh-p2">
+      <span class="sh-d" id="shd-p2-0"></span><span class="sh-d" id="shd-p2-1"></span><span class="sh-d" id="shd-p2-2"></span>
+      <span class="sh-lbl">SHIELD</span>
+    </div>
+    <div class="charge-wrap hidden" id="cw-p2">
+      <div class="charge-lbl">⚡ CHARGING ULTIMATE</div>
+      <div class="charge-track"><div class="charge-fill" id="cf-p2"></div></div>
+    </div>
+  </div>
+
+  <!-- Timer -->
+  <div class="timer-box" id="timer-box">
+    <div class="timer-val" id="timer-val">90</div>
+    <div class="timer-lbl">ROUND 1</div>
+  </div>
+
+  <!-- Killfeed -->
+  <div class="killfeed" id="killfeed"></div>
+
+  <!-- Debug: gesture readout (always visible in gesture mode) -->
+  <div class="gdbg" id="gdbg">
+    <div id="gd1">P1: detecting…</div>
+    <div id="gd2">P2: detecting…</div>
+  </div>
+
+  <!-- Bottom controls -->
+  <div class="btm-bar">
+    <button class="btm-btn" id="skel-btn" onclick="toggleSkeleton()">🦴 SKELETON</button>
+    <button class="btm-btn exit-btn" onclick="exitToMenu()">✕ EXIT</button>
+  </div>
+
+</div>
+
+<!-- ══════════ SCREEN 4: KO ══════════ -->
+<div id="screen-ko" class="screen">
+  <div class="ko-bg"></div>
+  <div class="ko-body">
+    <div class="ko-ring"></div>
+    <div class="ko-title" id="ko-title">MATCH OVER</div>
+    
+    <div class="ko-players" id="ko-players">
+      <div class="ko-p" id="ko-p1-box">
+         <div class="ko-p-icon" id="ko-p1-icon">👑</div>
+         <div class="ko-p-name" id="ko-p1-name">P1</div>
+         <div class="ko-p-status" id="ko-p1-status">WON</div>
+      </div>
+      <div class="ko-vs">VS</div>
+      <div class="ko-p" id="ko-p2-box">
+         <div class="ko-p-icon" id="ko-p2-icon">😭</div>
+         <div class="ko-p-name" id="ko-p2-name">P2</div>
+         <div class="ko-p-status" id="ko-p2-status">LOST</div>
+      </div>
+    </div>
+    <div class="ko-stats">
+      <div class="ko-stat"><div class="ksl">HP LEFT</div><div class="ksv" id="ko-hp">—</div></div>
+      <div class="ko-sep">|</div>
+      <div class="ko-stat"><div class="ksl">TIME</div><div class="ksv" id="ko-time">—</div></div>
+    </div>
+    <div class="ko-btns">
+      <button class="ko-btn primary" id="rematch-btn">⟳ REMATCH</button>
+      <button class="ko-btn secondary" id="menubtn">☰ MENU</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  function setMode(m){ window.__setMode&&window.__setMode(m); }
+  function toggleSkeleton(){ window.__toggleSkeleton&&window.__toggleSkeleton(); }
+  function exitToMenu(){ window.__exit&&window.__exit(); }
+</script>
+</body>
+</html>
